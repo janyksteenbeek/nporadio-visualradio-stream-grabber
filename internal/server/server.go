@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/go-rod/rod"
+	"github.com/go-rod/rod/lib/proto"
 )
 
 const (
@@ -118,15 +119,29 @@ func fetchPlayerToken(ctx context.Context, tokenURL string) (string, error) {
 }
 
 func fetchTokenURL(ctx context.Context, browser *rod.Browser, livePageURL string) (string, error) {
-	page := browser.MustPage(livePageURL)
-	if page == nil {
-		return "", fmt.Errorf("failed to create page for %s", livePageURL)
+	// Every page load gets its own deadline. A timeout on the browser itself is a
+	// single deadline for the browser's whole lifetime, which makes every page
+	// fail once it has passed.
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	page, err := browser.Context(ctx).Page(proto.TargetCreateTarget{})
+	if err != nil {
+		return "", fmt.Errorf("failed to create page for %s: %w", livePageURL, err)
 	}
 	defer func() {
-		if err := page.Close(); err != nil {
+		// ctx may already have expired, so close the tab with a fresh deadline
+		closeCtx, cancelClose := context.WithTimeout(context.Background(), timeout)
+		defer cancelClose()
+
+		if err := page.Context(closeCtx).Close(); err != nil {
 			log.Printf("Error closing page: %v", err)
 		}
 	}()
+
+	if err := page.Navigate(livePageURL); err != nil {
+		return "", fmt.Errorf("failed to navigate to %s: %w", livePageURL, err)
+	}
 
 	if err := page.WaitLoad(); err != nil {
 		return "", fmt.Errorf("failed to load page %s: %v", livePageURL, err)
@@ -151,7 +166,12 @@ func fetchTokenURL(ctx context.Context, browser *rod.Browser, livePageURL string
 		return "", err
 	}
 
-	return nextData.Props.PageProps.Player.TokenURL, nil
+	tokenURL := nextData.Props.PageProps.Player.TokenURL
+	if tokenURL == "" {
+		return "", fmt.Errorf("no player token URL found on page %s", livePageURL)
+	}
+
+	return tokenURL, nil
 }
 
 func handleRequest(w http.ResponseWriter, r *http.Request) {
@@ -242,8 +262,6 @@ func StartServer() {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-
-	browser = browser.Timeout(timeout)
 
 	go updateStreamUrls(ctx, browser)
 	go startUpdateTicker(ctx, browser)

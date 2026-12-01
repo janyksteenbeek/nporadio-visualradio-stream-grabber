@@ -1,4 +1,4 @@
-FROM golang:1.25
+FROM golang:1.27
 
 RUN apt-get update && apt-get install -y wget gnupg2 \
     && wget -q -O - https://dl.google.com/linux/linux_signing_key.pub \

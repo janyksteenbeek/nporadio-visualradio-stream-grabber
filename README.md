@@ -33,11 +33,13 @@ The following streams are available:
 
 ## Environment variables
 
-| Name           | type            | Description                                 | Default            |
-|----------------|-----------------|---------------------------------------------|--------------------|
-| `GRAB_TIMEOUT` | duration string | The timeout for the grabber in milliseconds | `30 * time.Second` |
-| `GRAB_PORT`    | int             | The port to listen on                       | `8080`             |
-| `GRAB_REFRESH` | duration string | The refresh interval                        | `2 * time.Hour`    |
+| Name               | type            | Description                                         | Default |
+|--------------------|-----------------|-----------------------------------------------------|---------|
+| `TIMEOUT`          | duration string | The timeout per page load and per request to NPO    | `30s`   |
+| `PORT`             | int             | The port to listen on                               | `8080`  |
+| `REFRESH_INTERVAL` | duration string | The refresh interval                                | `2h`    |
+
+Duration strings use the Go format, for example `45s`, `5m` or `2h`.
 
 
 ## Button for Home Assistant
